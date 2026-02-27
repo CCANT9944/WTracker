@@ -10,56 +10,578 @@
         .btn-wine { background-color: #800020; color: white; }
         .btn-wine:hover { background-color: #600018; color: white; }
         .stock-badge { font-size: 0.9rem; }
+        /* highlight low stock rows */
+        tr.low-stock td {
+            background-color: #f8d7da !important;
+            border-left: 4px solid #dc3545; /* add red bar */
+        }
+        /* stronger highlight for zero stock rows */
+        tr.zero-stock td {
+            background-color: #dc3545 !important;
+            color: #fff !important;
+            border-left: 6px solid #7f1d1d;
+            font-weight: 700;
+        }
+        tr.zero-stock td a {
+            color: #fff !important;
+            text-decoration: underline;
+        }
+        /* hide spinner arrows for calculator number inputs */
+        #bottle-cost,
+        #sell-125,
+        #sell-175,
+        #sell-250,
+        #sell-750 {
+            appearance: textfield;
+            -moz-appearance: textfield;
+        }
+        #bottle-cost::-webkit-outer-spin-button,
+        #bottle-cost::-webkit-inner-spin-button,
+        #sell-125::-webkit-outer-spin-button,
+        #sell-125::-webkit-inner-spin-button,
+        #sell-175::-webkit-outer-spin-button,
+        #sell-175::-webkit-inner-spin-button,
+        #sell-250::-webkit-outer-spin-button,
+        #sell-250::-webkit-inner-spin-button,
+        #sell-750::-webkit-outer-spin-button,
+        #sell-750::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
     </style>
 </head>
 <body>
     <div class="container py-5">
         <h1 class="text-center mb-5">🍷 Wine Inventory Manager</h1>
+        <div class="text-center mb-4 d-flex justify-content-center gap-2">
+            <a href="/history" class="btn btn-sm btn-outline-primary">View Sales History</a>
+            <form action="/restore-selected" method="POST" class="d-flex gap-1" onsubmit="return confirm('Restore selected backup? This will replace current stock data.');">
+                <select name="backup_name" class="form-select form-select-sm" style="min-width: 18rem;">
+                    <option value="">Select backup...</option>
+                    {% for backup in backups %}
+                    <option value="{{ backup.name }}">{{ backup.label }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-warning">Restore Selected</button>
+            </form>
+        </div>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+          <div class="container">
+            {% for category, msg in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+              {{ msg }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        {% endwith %}
 
         <div class="row">
-            <div class="col-md-4 mb-4">
-                <div class="card shadow-sm">
-                    <div class="card-body">
-                        <h5 class="card-title">Receive Shipment</h5>
-                        <form action="/add" method="POST">
-                            <input type="text" name="name" class="form-control mb-2" placeholder="Wine Name" required>
-                            <input type="text" name="variety" class="form-control mb-2" placeholder="Variety">
-                            <label class="small text-muted">Number of Bottles (750ml each)</label>
-                            <input type="number" name="quantity" class="form-control mb-3" value="1" min="1">
-                            <button type="submit" class="btn btn-wine w-100">Add to Stock</button>
-                        </form>
+            <!-- datalist containing existing names -->
+            <datalist id="wine-names">
+                {% for w in wines %}
+                <option value="{{ w.name }}">
+                {% endfor %}
+            </datalist>
+
+            <!-- top row: compact forms horizontally aligned -->
+            <div class="col-12 mb-3">
+                <div class="row g-2 g-md-3">
+                    <div class="col-12 col-md-4 d-flex">
+                        <div class="card shadow-sm h-100">
+                            <div class="card-body p-2 p-md-3 d-flex flex-column">
+                                <h6 class="card-title mb-2">Import Wine List</h6>
+                                <form action="/import" method="POST" enctype="multipart/form-data" class="d-flex flex-column flex-grow-1">
+                                    <input type="file" name="file" accept=".txt" class="form-control form-control-sm mb-2" required>
+                                    <button type="submit" class="btn btn-wine btn-sm w-100 mt-auto">Upload</button>
+                                </form>
+                                <p class="small text-muted mt-2 mb-0">One wine name per line.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-md-4 d-flex">
+                        <div class="card shadow-sm h-100">
+                            <div class="card-body p-2 p-md-3 d-flex flex-column">
+                                <h6 class="card-title mb-2">Add New Wine</h6>
+                                <form action="/create" method="POST" class="d-flex flex-column flex-grow-1">
+                                    <input list="wine-names" type="text" name="name" class="form-control form-control-sm mb-2" placeholder="Wine Name" required>
+                                    <button type="submit" class="btn btn-wine btn-sm w-100 mt-auto">Add to List</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-md-4 d-flex">
+                        <div class="card shadow-sm h-100">
+                            <div class="card-body p-2 p-md-3 d-flex flex-column">
+                                <h6 class="card-title mb-2">Receive Shipment</h6>
+                                <form action="/add" method="POST" class="d-flex flex-column flex-grow-1">
+                                    <input list="wine-names" type="text" name="name" class="form-control form-control-sm mb-2" placeholder="Wine Name" required>
+                                    <label class="small text-muted">Bottles (750ml)</label>
+                                    <input type="number" name="quantity" class="form-control form-control-sm mb-2" value="1" min="1">
+                                    <button type="submit" class="btn btn-wine btn-sm w-100 mt-auto">Add to Stock</button>
+                                </form>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div class="col-md-8">
-                {% for wine in wines %}
-                <div class="card mb-3 shadow-sm border-0">
+            <div class="col-12">
+                <div class="card shadow-sm mb-3">
                     <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-start">
-                            <div>
-                                <h5 class="mb-0">{{ wine.name }}</h5>
-                                <p class="text-muted small mb-2">{{ wine.variety }}</p>
-                                <span class="badge bg-dark stock-badge">
-                                    In Stock: {{ (wine.total_ml // 750) }} Bottles & {{ (wine.total_ml % 750) }}ml
-                                </span>
+                        <h5 class="card-title mb-3">Cost & Margin Calculator</h5>
+                        <datalist id="calc-wine-list">
+                            {% for wine in wines %}
+                            <option value="{{ wine.name.title() }}"
+                                data-id="{{ wine.id }}"
+                                data-price="{{ '%.2f'|format(wine.bottle_price or 0) }}"
+                                data-sell-125="{{ '%.2f'|format(wine.sell_price_125 or 0) }}"
+                                data-sell-175="{{ '%.2f'|format(wine.sell_price_175 or 0) }}"
+                                data-sell-250="{{ '%.2f'|format(wine.sell_price_250 or 0) }}"
+                                data-sell-750="{{ '%.2f'|format(wine.sell_price_750 or 0) }}"></option>
+                            {% endfor %}
+                        </datalist>
+                        <div class="row g-2 align-items-end mb-2">
+                            <div class="col-md-6">
+                                <label class="small text-muted">Select Wine</label>
+                                <input id="calc-wine-input" list="calc-wine-list" type="text" class="form-control form-control-sm" placeholder="Search wine...">
                             </div>
-                            <a href="/delete/{{ wine.id }}" class="text-danger small text-decoration-none">Remove Record</a>
+                            <div class="col-md-3">
+                                <label class="small text-muted">Enter Price (£)</label>
+                                <input id="bottle-cost" type="number" step="0.01" min="0" value="" class="form-control form-control-sm" placeholder="0.00">
+                            </div>
+                            <div class="col-md-3">
+                                <button id="apply-price-to-wine" type="button" class="btn btn-sm btn-outline-primary w-100">Apply Price</button>
+                            </div>
                         </div>
-                        
-                        <hr>
-                        <p class="small fw-bold mb-2">Record a Sale:</p>
-                        <div class="btn-group w-100">
-                            <a href="/sell/{{ wine.id }}/125" class="btn btn-outline-secondary btn-sm">125ml</a>
-                            <a href="/sell/{{ wine.id }}/175" class="btn btn-outline-secondary btn-sm">175ml</a>
-                            <a href="/sell/{{ wine.id }}/250" class="btn btn-outline-secondary btn-sm">250ml</a>
-                            <a href="/sell/{{ wine.id }}/750" class="btn btn-outline-danger btn-sm">Full Bottle</a>
+
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-3">
+                                <label class="small text-muted">Sell 125 (£)</label>
+                                <input id="sell-125" type="number" step="0.01" min="0" class="form-control form-control-sm" placeholder="0.00">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="small text-muted">Sell 175 (£)</label>
+                                <input id="sell-175" type="number" step="0.01" min="0" class="form-control form-control-sm" placeholder="0.00">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="small text-muted">Sell 250 (£)</label>
+                                <input id="sell-250" type="number" step="0.01" min="0" class="form-control form-control-sm" placeholder="0.00">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="small text-muted">Sell Bottle (£)</label>
+                                <input id="sell-750" type="number" step="0.01" min="0" class="form-control form-control-sm" placeholder="0.00">
+                            </div>
+                        </div>
+                        <div class="table-responsive mt-3">
+                            <table class="table table-sm mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Size</th>
+                                        <th>Cost</th>
+                                        <th>Profit</th>
+                                        <th>Margin</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td>125ml</td><td id="cost-125">£0.00</td><td id="profit-125">£0.00</td><td id="margin-125">0.0%</td></tr>
+                                    <tr><td>175ml</td><td id="cost-175">£0.00</td><td id="profit-175">£0.00</td><td id="margin-175">0.0%</td></tr>
+                                    <tr><td>250ml</td><td id="cost-250">£0.00</td><td id="profit-250">£0.00</td><td id="margin-250">0.0%</td></tr>
+                                    <tr><td>Bottle</td><td id="cost-750">£0.00</td><td id="profit-750">£0.00</td><td id="margin-750">0.0%</td></tr>
+                                </tbody>
+                            </table>
+                            </div>
                         </div>
                     </div>
                 </div>
-                {% endfor %}
+
+                <div class="mb-3">
+                    <input id="wine-search" type="text" class="form-control form-control-sm" placeholder="Search wines...">
+                </div>
+                <table class="table table-sm table-striped">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Price (£)</th>
+                            <th>125 (£)</th>
+                            <th>175 (£)</th>
+                            <th>250 (£)</th>
+                            <th>Bottle (£)</th>
+                            <th>Stock</th>
+                            <th>Actions</th>
+                            <th>Sell</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for wine in wines %}
+                        <tr id="wine-{{ wine.id }}" data-id="{{ wine.id }}" class="{% if (wine.total_ml // 750) == 0 %}zero-stock{% elif (wine.total_ml // 750) <= 2 %}low-stock{% endif %}">
+                            <td class="name-cell">
+                                <span class="display-name">{{ wine.name.title() }}</span>
+                                <input class="edit-name form-control form-control-sm" type="text" name="name" value="{{ wine.name }}" style="display:none;">
+                            </td>
+                            <td class="price-cell">
+                                <span class="display-price">£{{ '%.2f'|format(wine.bottle_price or 0) }}</span>
+                                <input class="edit-price form-control form-control-sm" type="text" inputmode="decimal" name="bottle_price" value="{{ '%.2f'|format(wine.bottle_price or 0) }}" style="width:6rem;display:none;">
+                            </td>
+                            <td class="display-sell-125">£{{ '%.2f'|format(wine.sell_price_125 or 0) }}</td>
+                            <td class="display-sell-175">£{{ '%.2f'|format(wine.sell_price_175 or 0) }}</td>
+                            <td class="display-sell-250">£{{ '%.2f'|format(wine.sell_price_250 or 0) }}</td>
+                            <td class="display-sell-750">£{{ '%.2f'|format(wine.sell_price_750 or 0) }}</td>
+                            <td class="stock-cell">
+                                <span class="display-stock">{{ (wine.total_ml // 750) }}b {{ (wine.total_ml % 750) }}ml</span>
+                                <input class="edit-stock form-control form-control-sm" type="number" name="bottles" value="{{ wine.total_ml // 750 }}" min="0" style="width:5rem;display:none;">
+                            </td>
+                            <td class="action-cell">
+                                <a href="https://ell-app.openimagination.co.uk/product-list/1/20" target="_blank" rel="noopener noreferrer" class="small">Order</a>
+                                | 
+                                <a href="/delete/{{ wine.id }}" class="text-danger small">Remove</a>
+                                | <a href="#" class="edit-link small">Edit</a>
+                            </td>
+                            <td>
+                                <form action="/sell" method="POST" class="d-flex">
+                                    <input type="hidden" name="id" value="{{ wine.id }}">
+                                    <input type="number" name="quantity" class="form-control form-control-sm me-1" value="1" min="1" style="width:4rem;">
+                                    <select name="amount" class="form-select form-select-sm me-1" style="width:6rem;">
+                                        <option value="125">125</option>
+                                        <option value="175">175</option>
+                                        <option value="250">250</option>
+                                        <option value="750">750</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Sell</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            function renderMargin(size, costValue) {
+                const sellInput = document.getElementById(`sell-${size}`);
+                const sellValue = parseFloat((sellInput && sellInput.value) || '0');
+                const profitValue = sellValue - costValue;
+                const marginValue = sellValue > 0 ? (profitValue / sellValue) * 100 : 0;
+                document.getElementById(`profit-${size}`).textContent = `£${profitValue.toFixed(2)}`;
+                document.getElementById(`margin-${size}`).textContent = `${marginValue.toFixed(1)}%`;
+            }
+
+            function updateCosts() {
+                const bottleInput = document.getElementById('bottle-cost');
+                if (!bottleInput) return;
+                const bottleCost = parseFloat(bottleInput.value || '0');
+                const costPerMl = bottleCost / 750;
+                const cost125 = 125 * costPerMl;
+                const cost175 = 175 * costPerMl;
+                const cost250 = 250 * costPerMl;
+                const cost750 = bottleCost;
+                document.getElementById('cost-125').textContent = `£${cost125.toFixed(2)}`;
+                document.getElementById('cost-175').textContent = `£${cost175.toFixed(2)}`;
+                document.getElementById('cost-250').textContent = `£${cost250.toFixed(2)}`;
+                document.getElementById('cost-750').textContent = `£${cost750.toFixed(2)}`;
+                renderMargin('125', cost125);
+                renderMargin('175', cost175);
+                renderMargin('250', cost250);
+                renderMargin('750', cost750);
+            }
+
+            const bottleInput = document.getElementById('bottle-cost');
+            if (bottleInput) {
+                bottleInput.addEventListener('input', updateCosts);
+                updateCosts();
+            }
+
+            // calculator wine search + apply selected bottle price back to table/DB
+            let selectedCalcWineId = null;
+            const calcWineInput = document.getElementById('calc-wine-input');
+            const calcWineList = document.getElementById('calc-wine-list');
+            const applyPriceBtn = document.getElementById('apply-price-to-wine');
+
+            function focusAndSelectInput(inputId) {
+                const input = document.getElementById(inputId);
+                if (!input) return;
+                input.focus();
+                if (typeof input.select === 'function') {
+                    input.select();
+                }
+            }
+
+            function syncSelectedCalcWine() {
+                selectedCalcWineId = null;
+                if (!calcWineInput || !calcWineList) return;
+                const chosen = calcWineInput.value.trim();
+                const option = Array.from(calcWineList.options).find(opt => opt.value === chosen);
+                if (option) {
+                    selectedCalcWineId = option.getAttribute('data-id');
+                    const currentPrice = parseFloat(option.getAttribute('data-price') || '0');
+                    if (bottleInput) {
+                        bottleInput.value = currentPrice.toFixed(2);
+                    }
+                    const sell125 = parseFloat(option.getAttribute('data-sell-125') || '0');
+                    const sell175 = parseFloat(option.getAttribute('data-sell-175') || '0');
+                    const sell250 = parseFloat(option.getAttribute('data-sell-250') || '0');
+                    const sell750 = parseFloat(option.getAttribute('data-sell-750') || '0');
+                    const s125 = document.getElementById('sell-125');
+                    const s175 = document.getElementById('sell-175');
+                    const s250 = document.getElementById('sell-250');
+                    const s750 = document.getElementById('sell-750');
+                    if (s125) s125.value = sell125.toFixed(2);
+                    if (s175) s175.value = sell175.toFixed(2);
+                    if (s250) s250.value = sell250.toFixed(2);
+                    if (s750) s750.value = sell750.toFixed(2);
+                    updateCosts();
+                    // after selecting a wine, jump to first sell field ready to overwrite
+                    focusAndSelectInput('sell-125');
+                }
+            }
+
+            if (calcWineInput) {
+                calcWineInput.addEventListener('input', syncSelectedCalcWine);
+                calcWineInput.addEventListener('change', syncSelectedCalcWine);
+            }
+
+            if (applyPriceBtn) {
+                applyPriceBtn.addEventListener('click', () => {
+                    if (!selectedCalcWineId) {
+                        alert('Select a wine from the search list first.');
+                        return;
+                    }
+                    const bottlePrice = parseFloat((bottleInput && bottleInput.value) || '0');
+                    const sell125 = parseFloat((document.getElementById('sell-125')?.value) || '0');
+                    const sell175 = parseFloat((document.getElementById('sell-175')?.value) || '0');
+                    const sell250 = parseFloat((document.getElementById('sell-250')?.value) || '0');
+                    const sell750 = parseFloat((document.getElementById('sell-750')?.value) || '0');
+                    fetch('/update', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type':'application/x-www-form-urlencoded',
+                            'X-Requested-With':'XMLHttpRequest'
+                        },
+                        body: `id=${selectedCalcWineId}&bottle_price=${bottlePrice}`
+                            + `&sell_price_125=${sell125}`
+                            + `&sell_price_175=${sell175}`
+                            + `&sell_price_250=${sell250}`
+                            + `&sell_price_750=${sell750}`
+                    }).then(resp => {
+                        if (resp.ok) {
+                            const row = document.querySelector(`tr[data-id="${selectedCalcWineId}"]`);
+                            if (row) {
+                                row.querySelector('.display-price').textContent = `£${bottlePrice.toFixed(2)}`;
+                                row.querySelector('.edit-price').value = bottlePrice.toFixed(2);
+                                row.querySelector('.display-sell-125').textContent = `£${sell125.toFixed(2)}`;
+                                row.querySelector('.display-sell-175').textContent = `£${sell175.toFixed(2)}`;
+                                row.querySelector('.display-sell-250').textContent = `£${sell250.toFixed(2)}`;
+                                row.querySelector('.display-sell-750').textContent = `£${sell750.toFixed(2)}`;
+                            }
+                            if (calcWineList && calcWineInput) {
+                                const option = Array.from(calcWineList.options).find(opt => opt.value === calcWineInput.value.trim());
+                                if (option) {
+                                    option.setAttribute('data-price', bottlePrice.toFixed(2));
+                                    option.setAttribute('data-sell-125', sell125.toFixed(2));
+                                    option.setAttribute('data-sell-175', sell175.toFixed(2));
+                                    option.setAttribute('data-sell-250', sell250.toFixed(2));
+                                    option.setAttribute('data-sell-750', sell750.toFixed(2));
+                                }
+                            }
+                        }
+                    });
+                });
+            }
+
+            ['125', '175', '250', '750'].forEach(size => {
+                const input = document.getElementById(`sell-${size}`);
+                if (input) {
+                    input.addEventListener('input', updateCosts);
+                    input.addEventListener('focus', () => input.select());
+                    input.addEventListener('keydown', (e) => {
+                        if (e.key !== 'Enter') return;
+                        e.preventDefault();
+                        if (size === '125') {
+                            focusAndSelectInput('sell-175');
+                        } else if (size === '175') {
+                            focusAndSelectInput('sell-250');
+                        } else if (size === '250') {
+                            focusAndSelectInput('sell-750');
+                        } else {
+                            if (applyPriceBtn) {
+                                applyPriceBtn.click();
+                            }
+                        }
+                    });
+                }
+            });
+
+            // live search on wine rows
+            const searchInput = document.getElementById('wine-search');
+            if (searchInput) {
+                searchInput.addEventListener('input', () => {
+                    const q = searchInput.value.trim().toLowerCase();
+                    document.querySelectorAll('tbody tr[data-id]').forEach(row => {
+                        const name = (row.querySelector('.display-name')?.textContent || '').toLowerCase();
+                        row.style.display = name.includes(q) ? '' : 'none';
+                    });
+                });
+            }
+
+            // when edit link clicked, switch row into edit mode with visible inputs and actions
+            function enterEditMode(row){
+                row.querySelectorAll('.display-name, .display-price, .display-stock')
+                    .forEach(el=>el.style.display='none');
+                row.querySelectorAll('.edit-name, .edit-price, .edit-stock')
+                    .forEach(el=>el.style.display='');
+                // replace the edit link with save and cancel buttons
+                const actionCell = row.querySelector('.action-cell');
+                actionCell.innerHTML = '<button class="btn btn-sm btn-primary save-btn">Save</button> '
+                    + '<button class="btn btn-sm btn-secondary cancel-btn">Cancel</button>';
+            }
+            function exitEditMode(row){
+                row.querySelectorAll('.display-name, .display-price, .display-stock')
+                    .forEach(el=>el.style.display='');
+                row.querySelectorAll('.edit-name, .edit-price, .edit-stock')
+                    .forEach(el=>el.style.display='none');
+                const wineId = row.getAttribute('data-id');
+                row.querySelector('.action-cell').innerHTML =
+                    '<a href="https://ell-app.openimagination.co.uk/product-list/1/20" target="_blank" rel="noopener noreferrer" class="small">Order</a> | ' +
+                    `<a href="/delete/${wineId}" class="text-danger small">Remove</a> | `+
+                    '<a href="#" class="edit-link small">Edit</a>';
+            }
+
+            document.addEventListener('click', function(e){
+                if(e.target.classList.contains('edit-link')){
+                    e.preventDefault();
+                    const row = e.target.closest('tr');
+                    enterEditMode(row);
+                } else if(e.target.classList.contains('cancel-btn')){
+                    e.preventDefault();
+                    const row = e.target.closest('tr');
+                    exitEditMode(row);
+                } else if(e.target.classList.contains('save-btn')){
+                    e.preventDefault();
+                    const row = e.target.closest('tr');
+                    const id = row.getAttribute('data-id');
+                    const name = row.querySelector('.edit-name').value;
+                    const bottlePrice = row.querySelector('.edit-price').value;
+                    const bottles = row.querySelector('.edit-stock').value;
+                    const form = document.createElement('form');
+                    form.method='POST'; form.action='/update';
+                    form.style.display='none';
+                    form.innerHTML =
+                        `<input type="hidden" name="id" value="${id}">` +
+                        `<input type="hidden" name="name" value="${name}">` +
+                        `<input type="hidden" name="bottle_price" value="${bottlePrice}">` +
+                        `<input type="hidden" name="bottles" value="${bottles}">`;
+                    document.body.appendChild(form);
+                    form.submit();
+                }
+            });
+
+            // allow clicking price cell to edit quickly
+            document.querySelectorAll('.price-cell').forEach(cell => {
+                cell.addEventListener('click', () => {
+                    const row = cell.closest('tr');
+                    const input = row.querySelector('.edit-price');
+                    const display = row.querySelector('.display-price');
+                    display.style.display = 'none';
+                    input.style.display = '';
+                    input.focus();
+                    // place caret at end for friendlier editing
+                    const end = input.value.length;
+                    if (typeof input.setSelectionRange === 'function') {
+                        input.setSelectionRange(end, end);
+                    }
+                });
+
+                // double click: open editor and select full value for instant overwrite
+                cell.addEventListener('dblclick', () => {
+                    const row = cell.closest('tr');
+                    const input = row.querySelector('.edit-price');
+                    const display = row.querySelector('.display-price');
+                    display.style.display = 'none';
+                    input.style.display = '';
+                    input.focus();
+                    input.select();
+                });
+            });
+
+            // send update when price input loses focus
+            document.querySelectorAll('.edit-price').forEach(input => {
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        input.blur();
+                    }
+                });
+
+                input.addEventListener('blur', () => {
+                    const row = input.closest('tr');
+                    const id = row.getAttribute('data-id');
+                    const bottlePrice = parseFloat(input.value || '0');
+                    fetch('/update', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type':'application/x-www-form-urlencoded',
+                            'X-Requested-With':'XMLHttpRequest'
+                        },
+                        body: `id=${id}&bottle_price=${bottlePrice}`
+                    }).then(resp => {
+                        if (resp.ok) {
+                            row.querySelector('.display-price').textContent = `£${bottlePrice.toFixed(2)}`;
+                            row.querySelector('.display-price').style.display='';
+                            input.style.display='none';
+                        }
+                    });
+                });
+            });
+
+            // allow clicking stock cell to edit quickly
+            document.querySelectorAll('.stock-cell').forEach(cell => {
+                cell.addEventListener('click', () => {
+                    const row = cell.closest('tr');
+                    const input = row.querySelector('.edit-stock');
+                    const display = row.querySelector('.display-stock');
+                    display.style.display = 'none';
+                    input.style.display = '';
+                    input.focus();
+                });
+            });
+
+            // send update when stock input loses focus
+            document.querySelectorAll('.edit-stock').forEach(input => {
+                input.addEventListener('blur', () => {
+                    const row = input.closest('tr');
+                    const id = row.getAttribute('data-id');
+                    const bottles = parseInt(input.value || '0', 10);
+                    // send AJAX request instead of full reload
+                    fetch('/update', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type':'application/x-www-form-urlencoded',
+                            'X-Requested-With':'XMLHttpRequest'
+                        },
+                        body: `id=${id}&bottles=${bottles}`
+                    }).then(resp => {
+                        if (resp.ok) {
+                            // update displayed text and hide input
+                            row.querySelector('.display-stock').textContent = `${bottles}b 0ml`;
+                            row.classList.remove('zero-stock', 'low-stock');
+                            if (bottles === 0) {
+                                row.classList.add('zero-stock');
+                            } else if (bottles <= 2) {
+                                row.classList.add('low-stock');
+                            }
+                            row.querySelector('.display-stock').style.display='';
+                            input.style.display='none';
+                        }
+                    });
+                });
+            });
+        });
+    </script>
 </body>
 </html>

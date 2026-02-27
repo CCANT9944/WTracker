@@ -2,3 +2,6 @@ instance/
 venv/
 __pycache__/
 *.pyc
+backups/
+manual_checkpoints/
+.ME
